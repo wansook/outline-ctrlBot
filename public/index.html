@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Outline CtrlBot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Outline CtrlBot</h1>
+      <div class="reference-bar">
+        <label>참고 문서</label>
+        <input type="text" id="referenceDocInput" placeholder="참고할 문서 제목 입력" autocomplete="off">
+        <button id="setReferenceBtn" class="btn">설정</button>
+        <button id="useCurrentAsRefBtn" class="btn">현재 문서를 참고로</button>
+        <span id="referenceDisplay" class="reference-display">참고 문서 없음</span>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="sidebar">
+        <section class="section">
+          <h3>컬렉션 & 문서</h3>
+          <div id="treeView"></div>
+        </section>
+      </aside>
+
+      <section class="content">
+        <div id="emptyState" class="empty-state">
+          <p>문서를 선택하거나 새로 만드세요.</p>
+        </div>
+        <div id="documentView" class="document-view hidden">
+          <div class="doc-toolbar">
+            <h2 id="docTitle"></h2>
+            <div class="doc-actions">
+              <button id="editBtn" class="btn">수정</button>
+              <button id="saveBtn" class="btn primary hidden">저장</button>
+              <button id="cancelBtn" class="btn hidden">취소</button>
+            </div>
+          </div>
+          <div id="docContent" class="doc-content"></div>
+          <textarea id="docEdit" class="doc-edit hidden"></textarea>
+          <div class="ai-panel">
+            <h4>Gemini AI <span id="aiStatus" class="ai-status"></span></h4>
+            <div class="ai-input-row">
+              <input type="text" id="aiPrompt" placeholder="요청 입력 (예: 요약해줘, 영어로 번역해줘)" autocomplete="off">
+              <button id="aiSendBtn" class="btn primary">실행</button>
+            </div>
+            <div id="aiResponse" class="ai-response"></div>
+            <button id="aiApplyBtn" class="btn hidden">문서에 적용</button>
+          </div>
+        </div>
+        <div id="createForm" class="create-form hidden">
+          <h2>새 문서</h2>
+          <div class="form-group">
+            <label>제목</label>
+            <input type="text" id="newTitle" placeholder="문서 제목">
+          </div>
+          <div class="form-group">
+            <label>컬렉션</label>
+            <select id="newCollection"></select>
+          </div>
+          <div class="form-group">
+            <label>내용</label>
+            <textarea id="newContent" rows="12" placeholder="마크다운 내용..."></textarea>
+          </div>
+          <div class="form-actions">
+            <button id="createBtn" class="btn primary">만들기</button>
+            <button id="cancelCreateBtn" class="btn">취소</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button id="newDocBtn" class="btn primary">+ 새 문서</button>
+      <span id="status" class="status"></span>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
