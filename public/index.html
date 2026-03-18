@@ -10,6 +10,15 @@
   <div class="app">
     <header class="header">
       <h1>Outline CtrlBot</h1>
+      <div class="header-row">
+        <div class="api-key-bar">
+          <label>Gemini API 키</label>
+          <input type="password" id="apiKeyInput" placeholder="API 키 입력 (쉼표로 여러 개 가능)" autocomplete="off">
+          <button id="saveApiKeyBtn" class="btn">저장</button>
+        </div>
+        <button id="restartBtn" class="btn">재시작</button>
+        <span class="restart-hint">API 키 변경후 반드시 재시작해야한다능</span>
+      </div>
       <div class="reference-bar">
         <label>참고 문서</label>
         <input type="text" id="referenceDocInput" placeholder="참고할 문서 제목 입력" autocomplete="off">

@@ -262,10 +262,12 @@ function isQuotaExceeded(err) {
 }
 
 app.post("/api/ai/chat", async (req, res) => {
-  const apiKeys = getGeminiApiKeys();
+  let apiKeys = getGeminiApiKeys();
+  const reqKeys = req.body.apiKeys || (req.body.apiKey ? [req.body.apiKey] : []);
+  if (reqKeys.length) apiKeys = [...reqKeys, ...apiKeys.filter((k) => !reqKeys.includes(k))];
   if (!apiKeys.length) {
     return res.status(500).json({
-      error: "GEMINI_API_KEY 또는 GEMINI_API_KEYS가 설정되지 않았습니다. .env를 확인하세요.",
+      error: "GEMINI_API_KEY가 필요합니다. 상단에서 입력하거나 .env에 설정하세요.",
     });
   }
 
@@ -333,6 +335,20 @@ app.post("/api/ai/chat", async (req, res) => {
     msg = `모든 API 키(${apiKeys.length}개) 할당량이 초과되었습니다. 잠시 후 다시 시도하거나, Google AI Studio에서 사용량을 확인하세요.`;
   }
   res.status(status).json({ error: msg });
+});
+
+app.post("/api/restart", (req, res) => {
+  res.json({ ok: true });
+  setTimeout(() => {
+    const { spawn } = require("child_process");
+    const child = spawn("node", ["restart-helper.js"], {
+      cwd: __dirname,
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+    process.exit(0);
+  }, 300);
 });
 
 // SPA: 모든 경로를 index.html로

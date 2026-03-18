@@ -39,7 +39,41 @@ body {
 .header h1 {
   font-size: 1.25rem;
   font-weight: 600;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.api-key-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.api-key-bar input {
+  width: 240px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.api-key-bar input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.restart-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 .reference-bar {
