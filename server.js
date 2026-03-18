@@ -7,6 +7,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
+const fs = require("fs");
 
 const OUTLINE_URL = (process.env.OUTLINE_URL || "https://outline.njoygo.synology.me:55443").replace(/\/$/, "");
 const OUTLINE_TOKEN = process.env.OUTLINE_TOKEN;
@@ -337,6 +338,83 @@ app.post("/api/ai/chat", async (req, res) => {
   res.status(status).json({ error: msg });
 });
 
+const ENV_PATH = path.join(__dirname, ".env");
+
+function parseEnvFile() {
+  try {
+    const content = fs.readFileSync(ENV_PATH, "utf-8");
+    const result = {};
+    for (const line of content.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq > 0) {
+        const key = trimmed.slice(0, eq).trim();
+        let val = trimmed.slice(eq + 1).trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        }
+        result[key] = val;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writeEnvFile(data) {
+  const geminiLine = data.GEMINI_API_KEYS
+    ? `GEMINI_API_KEYS=${data.GEMINI_API_KEYS}`
+    : `GEMINI_API_KEY=${data.GEMINI_API_KEY || ""}`;
+  const lines = [
+    "# Outline 인스턴스 URL (슬래시 제외)",
+    `OUTLINE_URL=${data.OUTLINE_URL || ""}`,
+    "",
+    "# Outline API 키 (설정 > API 키에서 생성)",
+    `OUTLINE_TOKEN=${data.OUTLINE_TOKEN || ""}`,
+    "",
+    "# Google Gemini API 키 (https://aistudio.google.com/apikey)",
+    "# 단일: GEMINI_API_KEY, 여러 개: GEMINI_API_KEYS=key1,key2",
+    geminiLine,
+    "",
+    "# 사용할 모델 (선택)",
+    `GEMINI_MODEL=${data.GEMINI_MODEL || "gemini-2.5-flash"}`,
+  ];
+  fs.writeFileSync(ENV_PATH, lines.join("\n") + "\n", "utf-8");
+}
+
+app.get("/api/settings", (req, res) => {
+  try {
+    const env = parseEnvFile();
+    res.json({
+      OUTLINE_URL: env.OUTLINE_URL || "",
+      OUTLINE_TOKEN: env.OUTLINE_TOKEN || "",
+      GEMINI_API_KEY: env.GEMINI_API_KEY || "",
+      GEMINI_API_KEYS: env.GEMINI_API_KEYS || "",
+      GEMINI_MODEL: env.GEMINI_MODEL || "gemini-2.5-flash",
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/settings", (req, res) => {
+  try {
+    const { OUTLINE_URL, OUTLINE_TOKEN, GEMINI_API_KEY, GEMINI_API_KEYS, GEMINI_MODEL } = req.body;
+    writeEnvFile({
+      OUTLINE_URL: OUTLINE_URL || "",
+      OUTLINE_TOKEN: OUTLINE_TOKEN || "",
+      GEMINI_API_KEY: GEMINI_API_KEY || "",
+      GEMINI_API_KEYS: GEMINI_API_KEYS || "",
+      GEMINI_MODEL: GEMINI_MODEL || "gemini-2.5-flash",
+    });
+    res.json({ ok: true, message: "설정이 저장되었습니다. 적용하려면 재시작하세요." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post("/api/restart", (req, res) => {
   res.json({ ok: true });
   setTimeout(() => {
@@ -349,6 +427,11 @@ app.post("/api/restart", (req, res) => {
     child.unref();
     process.exit(0);
   }, 300);
+});
+
+// 설정 페이지
+app.get("/settings", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "settings.html"));
 });
 
 // SPA: 모든 경로를 index.html로

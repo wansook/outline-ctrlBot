@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>설정 - Outline CtrlBot</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .settings-page { max-width: 560px; padding: 2rem; }
+    .settings-page h1 { margin-bottom: 1.5rem; }
+    .settings-page .form-group { margin-bottom: 1.25rem; }
+    .settings-page label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.35rem; }
+    .settings-page input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 0.95rem; }
+    .settings-page input:focus { outline: none; border-color: var(--accent); }
+    .settings-page .form-actions { margin-top: 1.5rem; display: flex; gap: 0.5rem; }
+    .settings-page .back-link { display: inline-block; margin-bottom: 1rem; color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+    .settings-page .back-link:hover { color: var(--accent-hover); }
+    .settings-page .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <div class="settings-page">
+    <a href="/" class="back-link">← 메인으로</a>
+    <h1>설정 (.env)</h1>
+    <p class="hint" style="margin-bottom: 1rem;">아래 설정은 .env 파일에 저장됩니다. 변경 후 재시작이 필요합니다.</p>
+
+    <form id="settingsForm">
+      <div class="form-group">
+        <label>OUTLINE_URL</label>
+        <input type="text" id="OUTLINE_URL" placeholder="https://outline.example.com" autocomplete="off">
+        <span class="hint">Outline 인스턴스 URL (슬래시 제외)</span>
+      </div>
+      <div class="form-group">
+        <label>OUTLINE_TOKEN</label>
+        <input type="password" id="OUTLINE_TOKEN" placeholder="outline_xxx..." autocomplete="off">
+        <span class="hint">Outline API 키 (설정 → API에서 생성)</span>
+      </div>
+      <div class="form-group">
+        <label>GEMINI_API_KEY</label>
+        <input type="password" id="GEMINI_API_KEY" placeholder="AIza..." autocomplete="off">
+        <span class="hint">단일 키 사용 시</span>
+      </div>
+      <div class="form-group">
+        <label>GEMINI_API_KEYS</label>
+        <input type="password" id="GEMINI_API_KEYS" placeholder="key1,key2,key3" autocomplete="off">
+        <span class="hint">여러 키 (쉼표 구분, 할당량 초과 시 다음 키 자동 사용)</span>
+      </div>
+      <div class="form-group">
+        <label>GEMINI_MODEL</label>
+        <input type="text" id="GEMINI_MODEL" placeholder="gemini-2.5-flash" autocomplete="off">
+        <span class="hint">사용할 모델명</span>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary">저장</button>
+        <span id="settingsStatus" class="status" style="margin-left: 0.5rem;"></span>
+      </div>
+    </form>
+  </div>
+  <script>
+    const API = "/api";
+    async function loadSettings() {
+      try {
+        const res = await fetch(API + "/settings");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "로드 실패");
+        document.getElementById("OUTLINE_URL").value = data.OUTLINE_URL || "";
+        document.getElementById("OUTLINE_TOKEN").value = data.OUTLINE_TOKEN || "";
+        document.getElementById("GEMINI_API_KEY").value = data.GEMINI_API_KEY || "";
+        document.getElementById("GEMINI_API_KEYS").value = data.GEMINI_API_KEYS || "";
+        document.getElementById("GEMINI_MODEL").value = data.GEMINI_MODEL || "gemini-2.5-flash";
+      } catch (err) {
+        document.getElementById("settingsStatus").textContent = "로드 실패: " + err.message;
+        document.getElementById("settingsStatus").className = "status error";
+      }
+    }
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = document.getElementById("settingsStatus");
+      status.textContent = "저장 중...";
+      status.className = "status";
+      try {
+        const res = await fetch(API + "/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            OUTLINE_URL: document.getElementById("OUTLINE_URL").value.trim(),
+            OUTLINE_TOKEN: document.getElementById("OUTLINE_TOKEN").value.trim(),
+            GEMINI_API_KEY: document.getElementById("GEMINI_API_KEY").value.trim(),
+            GEMINI_API_KEYS: document.getElementById("GEMINI_API_KEYS").value.trim(),
+            GEMINI_MODEL: document.getElementById("GEMINI_MODEL").value.trim() || "gemini-2.5-flash",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "저장 실패");
+        status.textContent = data.message || "저장됨";
+        status.className = "status success";
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = "status error";
+      }
+    });
+    loadSettings();
+  </script>
+</body>
+</html>

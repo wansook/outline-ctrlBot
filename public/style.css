@@ -42,6 +42,18 @@ body {
   margin-bottom: 0.5rem;
 }
 
+.settings-link {
+  font-size: 0.85rem;
+  font-weight: normal;
+  color: var(--text-muted);
+  text-decoration: none;
+  margin-left: 0.5rem;
+}
+
+.settings-link:hover {
+  color: var(--accent);
+}
+
 .header-row {
   display: flex;
   align-items: center;
