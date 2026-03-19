@@ -44,9 +44,6 @@ let collectionTrees = new Map();
 /** 참고 문서 (AI가 이 문서 + 하위 문서를 참고) */
 let referenceDoc = null;
 
-/** UI에 입력한 API 키 (localStorage, .env보다 우선) */
-const API_KEY_STORAGE = "outline_ctrlbot_gemini_key";
-
 function renderDocNodeCompact(doc, depth = 0) {
   const hasChildren = doc.children && doc.children.length > 0;
   const arrow = hasChildren ? "▾ " : "• ";
@@ -330,14 +327,11 @@ async function runAi() {
   }
   $("#aiResponse").textContent = "처리 중...";
   $("#aiApplyBtn").classList.add("hidden");
+  $("#aiModelUsed").textContent = "";
   setAiStatus("processing", "처리 중...");
 
   try {
     const payload = { prompt };
-    const storedKey = localStorage.getItem(API_KEY_STORAGE);
-    const multiKeys = localStorage.getItem(API_KEY_STORAGE + "_multiple");
-    if (storedKey) payload.apiKey = storedKey;
-    else if (multiKeys) payload.apiKeys = multiKeys.split(",").map((k) => k.trim()).filter(Boolean);
     if (referenceDoc) {
       payload.referenceDocumentId = referenceDoc.id;
       payload.referenceCollectionId = referenceDoc.collectionId;
@@ -355,10 +349,15 @@ async function runAi() {
     lastAiResponse = stripMarkdownCodeBlock(res.text || "");
     $("#aiResponse").textContent = lastAiResponse || "(응답 없음)";
     if (lastAiResponse && currentDoc) $("#aiApplyBtn").classList.remove("hidden");
+    const modelEl = $("#aiModelUsed");
+    if (modelEl) {
+      modelEl.textContent = res.provider ? ` (${res.provider} · ${res.model || ""})` : "";
+    }
     setAiStatus("success", "완료");
     setTimeout(() => setAiStatus("idle"), 3000);
   } catch (err) {
     $("#aiResponse").textContent = "";
+    $("#aiModelUsed").textContent = "";
     setAiStatus("error", "오류: " + err.message);
   }
 }
@@ -392,6 +391,7 @@ function escapeHtml(str) {
 // --- 이벤트 ---
 
 $("#editBtn").addEventListener("click", startEdit);
+
 $("#saveBtn").addEventListener("click", saveDocument);
 $("#cancelBtn").addEventListener("click", cancelEdit);
 
@@ -414,46 +414,13 @@ $("#referenceDocInput").addEventListener("keydown", (e) => {
 });
 $("#useCurrentAsRefBtn").addEventListener("click", setCurrentAsReference);
 
-$("#saveApiKeyBtn").addEventListener("click", () => {
-  const val = $("#apiKeyInput").value.trim();
-  if (val) {
-    const keys = val.split(",").map((k) => k.trim()).filter(Boolean);
-    if (keys.length === 1) {
-      localStorage.setItem(API_KEY_STORAGE, keys[0]);
-      localStorage.removeItem(API_KEY_STORAGE + "_multiple");
-    } else {
-      localStorage.removeItem(API_KEY_STORAGE);
-      localStorage.setItem(API_KEY_STORAGE + "_multiple", keys.join(","));
-    }
-    setStatus("API 키 저장됨 (" + keys.length + "개)");
-  } else {
-    localStorage.removeItem(API_KEY_STORAGE);
-    localStorage.removeItem(API_KEY_STORAGE + "_multiple");
-    setStatus("API 키 삭제됨");
-  }
-  $("#apiKeyInput").value = "";
-  $("#apiKeyInput").placeholder = val
-    ? "저장된 키 사용 중 (비우고 저장 시 삭제)"
-    : "API 키 입력 (쉼표로 여러 개 가능)";
-  setTimeout(() => setStatus(""), 2000);
-});
-
-$("#restartBtn").addEventListener("click", async () => {
-  setStatus("재시작 중...");
-  try {
-    await fetchApi("/restart", { method: "POST" });
-    setStatus("재시작됨. 페이지를 새로고침합니다...");
-    setTimeout(() => location.reload(), 2000);
-  } catch (err) {
-    setStatus("재시작 실패: " + err.message, "error");
-  }
+$("#reloadTreeBtn")?.addEventListener("click", () => {
+  collectionTrees.clear();
+  expandedCollections.clear();
+  loadTree();
 });
 
 // --- 초기화 ---
-
-if (localStorage.getItem(API_KEY_STORAGE) || localStorage.getItem(API_KEY_STORAGE + "_multiple")) {
-  $("#apiKeyInput").placeholder = "저장된 키 사용 중 (비우고 저장 시 삭제)";
-}
 
 loadTree();
 updateReferenceDisplay();

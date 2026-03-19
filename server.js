@@ -3,25 +3,111 @@
  * Outline API를 프록시하여 브라우저에서 안전하게 접근
  */
 
-require("dotenv").config();
-const express = require("express");
-const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 
-const OUTLINE_URL = (process.env.OUTLINE_URL || "https://outline.njoygo.synology.me:55443").replace(/\/$/, "");
-const OUTLINE_TOKEN = process.env.OUTLINE_TOKEN;
+// exe 실행 시 오류로 종료되면 콘솔이 바로 닫히므로, 오류 시 15초 대기
+if (process.pkg) {
+  const keepOpen = (title, err) => {
+    const msg = err?.message || err?.toString?.() || String(err);
+    console.error(`\n[${title}]`, msg);
+    console.error("\n15초 후 종료됩니다... (오류 메시지를 확인하세요)");
+    setTimeout(() => process.exit(1), 15000);
+  };
+  process.on("uncaughtException", (err) => keepOpen("오류", err));
+  process.on("unhandledRejection", (reason) => keepOpen("오류", reason));
+}
+
+// 단독 실행형(pkg)일 때: exe 위치 기준, 일반 실행 시: 스크립트 위치 기준
+const APP_ROOT = process.pkg ? path.dirname(process.execPath) : __dirname;
+const CONFIG_PATH = path.join(APP_ROOT, "config.json");
+
+if (process.pkg) {
+  console.log("Outline CtrlBot 시작 중... (설정 경로:", CONFIG_PATH + ")");
+}
+
+const DEFAULT_CONFIG = {
+  OUTLINE_URL: "https://outline.njoygo.synology.me:55443",
+  OUTLINE_TOKEN: "",
+  GEMINI_API_KEY: "",
+  GEMINI_API_KEYS: "",
+  GEMINI_MODEL: "gemini-2.5-flash",
+  ANTHROPIC_API_KEY: "",
+  CLAUDE_MODEL: "claude-3-5-sonnet-20241022",
+  OPENAI_API_KEY: "",
+  OPENAI_MODEL: "gpt-4o-mini",
+  AI_PROVIDER_PRIORITY: "gemini,claude,openai",
+};
+
+function loadConfig() {
+  try {
+    const raw = fs.readFileSync(CONFIG_PATH, "utf-8");
+    return { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+  } catch {
+    // .env가 있으면 config.json으로 마이그레이션
+    const envPath = path.join(APP_ROOT, ".env");
+    try {
+      const content = fs.readFileSync(envPath, "utf-8");
+      const migrated = { ...DEFAULT_CONFIG };
+      for (const line of content.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) continue;
+        const eq = trimmed.indexOf("=");
+        if (eq > 0) {
+          const key = trimmed.slice(0, eq).trim();
+          let val = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+          const CONFIG_KEYS = ["OUTLINE_URL", "OUTLINE_TOKEN", "GEMINI_API_KEY", "GEMINI_API_KEYS", "GEMINI_MODEL", "ANTHROPIC_API_KEY", "CLAUDE_MODEL", "OPENAI_API_KEY", "OPENAI_MODEL", "AI_PROVIDER_PRIORITY"];
+          if (CONFIG_KEYS.includes(key)) {
+            migrated[key] = val;
+          }
+        }
+      }
+      fs.writeFileSync(CONFIG_PATH, JSON.stringify(migrated, null, 2), "utf-8");
+      return migrated;
+    } catch {
+      try {
+        fs.writeFileSync(CONFIG_PATH, JSON.stringify(DEFAULT_CONFIG, null, 2), "utf-8");
+      } catch {}
+      return { ...DEFAULT_CONFIG };
+    }
+  }
+}
+
+const config = loadConfig();
+const OUTLINE_URL = (config.OUTLINE_URL || DEFAULT_CONFIG.OUTLINE_URL).replace(/\/$/, "");
+const OUTLINE_TOKEN = config.OUTLINE_TOKEN;
 const PORT = process.env.PORT || 3000;
+
+const express = require("express");
+const cors = require("cors");
+
+// pkg exe: public 폴더를 exe 옆으로 추출 (express.static이 가상 경로에서 제대로 안 읽히는 문제 회피)
+let PUBLIC_DIR = path.join(__dirname, "public");
+if (process.pkg) {
+  const extractedPublic = path.join(APP_ROOT, "public");
+  const files = ["index.html", "app.js", "style.css", "settings.html"];
+  try {
+    if (!fs.existsSync(extractedPublic)) fs.mkdirSync(extractedPublic, { recursive: true });
+    for (const f of files) {
+      const src = path.join(__dirname, "public", f);
+      const dest = path.join(extractedPublic, f);
+      if (fs.existsSync(src)) fs.copyFileSync(src, dest);
+    }
+    PUBLIC_DIR = extractedPublic;
+  } catch (e) {
+    console.warn("public 추출 실패, 기본 경로 사용:", e.message);
+  }
+}
 
 const app = express();
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(PUBLIC_DIR));
 
 /** Outline RPC API 호출 */
 async function outlineRequest(endpoint, data = {}) {
   if (!OUTLINE_TOKEN) {
-    throw new Error("OUTLINE_TOKEN이 설정되지 않았습니다. .env 파일을 확인하세요.");
+    throw new Error("OUTLINE_TOKEN이 설정되지 않았습니다. ⚙ 설정에서 API 키를 입력하세요.");
   }
   const url = `${OUTLINE_URL}/api/${endpoint}`;
   const res = await fetch(url, {
@@ -244,7 +330,7 @@ async function buildConsolidatedMarkdown(documentId, collectionId) {
 
 /** 여러 API 키를 배열로 반환 (GEMINI_API_KEYS 또는 GEMINI_API_KEY) */
 function getGeminiApiKeys() {
-  const keysEnv = process.env.GEMINI_API_KEYS || process.env.GEMINI_API_KEY;
+  const keysEnv = config.GEMINI_API_KEYS || config.GEMINI_API_KEY;
   if (!keysEnv) return [];
   return keysEnv
     .split(",")
@@ -253,33 +339,77 @@ function getGeminiApiKeys() {
 }
 
 function isQuotaExceeded(err) {
-  const msg = (err.message || err.toString || "") + JSON.stringify(err);
+  if (!err) return false;
+  const msg = [err.message, err.status, err.code, err.toString?.(), JSON.stringify(err)]
+    .filter(Boolean)
+    .join(" ");
   return (
     msg.includes("429") ||
     msg.includes("RESOURCE_EXHAUSTED") ||
     msg.includes("quota") ||
-    msg.includes("exceeded")
+    msg.includes("exceeded") ||
+    msg.includes("rate") ||
+    err.status === 429 ||
+    err.code === 429
   );
 }
 
-app.post("/api/ai/chat", async (req, res) => {
-  let apiKeys = getGeminiApiKeys();
-  const reqKeys = req.body.apiKeys || (req.body.apiKey ? [req.body.apiKey] : []);
-  if (reqKeys.length) apiKeys = [...reqKeys, ...apiKeys.filter((k) => !reqKeys.includes(k))];
-  if (!apiKeys.length) {
-    return res.status(500).json({
-      error: "GEMINI_API_KEY가 필요합니다. 상단에서 입력하거나 .env에 설정하세요.",
+async function callProvider(provider, fullPrompt) {
+  if (provider === "claude") {
+    const apiKey = config.ANTHROPIC_API_KEY?.trim();
+    if (!apiKey) return { skip: true, error: "ANTHROPIC_API_KEY가 필요합니다." };
+    const Anthropic = require("@anthropic-ai/sdk");
+    const client = new Anthropic({ apiKey });
+    const model = config.CLAUDE_MODEL || "claude-3-5-sonnet-20241022";
+    const msg = await client.messages.create({
+      model,
+      max_tokens: 4096,
+      messages: [{ role: "user", content: fullPrompt }],
     });
+    const block = msg.content?.find((b) => b.type === "text");
+    return { text: block?.text ?? "", provider: "Claude", model };
   }
+  if (provider === "openai") {
+    const apiKey = config.OPENAI_API_KEY?.trim();
+    if (!apiKey) return { skip: true, error: "OPENAI_API_KEY가 필요합니다." };
+    const OpenAI = require("openai");
+    const client = new OpenAI({ apiKey });
+    const model = config.OPENAI_MODEL || "gpt-4o-mini";
+    const completion = await client.chat.completions.create({
+      model,
+      messages: [{ role: "user", content: fullPrompt }],
+    });
+    return { text: completion.choices?.[0]?.message?.content ?? "", provider: "ChatGPT", model };
+  }
+  // gemini
+  const apiKeys = getGeminiApiKeys();
+  if (!apiKeys.length) return { skip: true, error: "GEMINI_API_KEY가 필요합니다." };
+  const model = config.GEMINI_MODEL || "gemini-2.5-flash";
+  const { GoogleGenAI } = require("@google/genai");
+  for (let i = 0; i < apiKeys.length; i++) {
+    try {
+      const ai = new GoogleGenAI({ apiKey: apiKeys[i] });
+      const response = await ai.models.generateContent({ model, contents: fullPrompt });
+      return { text: response?.text ?? "", provider: "Gemini", model };
+    } catch (err) {
+      if (isQuotaExceeded(err) && i < apiKeys.length - 1) {
+        console.warn(`Gemini API 키 ${i + 1}/${apiKeys.length} 할당량 초과, 다음 키 시도...`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Gemini 처리 실패");
+}
 
-  const { prompt, referenceDocumentId, referenceCollectionId, targetDocumentId, targetDocumentTitle, targetDocumentContent } =
-    req.body;
+app.post("/api/ai/chat", async (req, res) => {
+  const { prompt, referenceDocumentId, referenceCollectionId, targetDocumentId, targetDocumentTitle, targetDocumentContent } = req.body;
+
   if (!prompt) {
     return res.status(400).json({ error: "prompt가 필요합니다." });
   }
 
   let fullPrompt = "";
-
   const hasReference = referenceDocumentId && referenceCollectionId;
   const hasTarget = targetDocumentId && (targetDocumentTitle || targetDocumentContent !== undefined);
 
@@ -287,7 +417,7 @@ app.post("/api/ai/chat", async (req, res) => {
 
   if (hasReference) {
     try {
-      const { title, md } = await buildConsolidatedMarkdown(referenceDocumentId, referenceCollectionId);
+      const { md } = await buildConsolidatedMarkdown(referenceDocumentId, referenceCollectionId);
       fullPrompt += `## [참고 맥락] 아래 문서들은 참고용입니다. 요청에 응답할 때 이 맥락을 활용하세요.\n\n`;
       fullPrompt += md + "\n\n---\n\n";
     } catch (err) {
@@ -304,95 +434,63 @@ app.post("/api/ai/chat", async (req, res) => {
     fullPrompt += `## 사용자 요청\n\n${prompt}`;
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const priorityRaw = config.AI_PROVIDER_PRIORITY || "gemini,claude,openai";
+  const providers = priorityRaw.split(",").map((p) => p.trim().toLowerCase()).filter((p) => ["gemini", "claude", "openai"].includes(p));
+  if (!providers.length) providers.push("gemini", "claude", "openai");
+
   let lastError = null;
 
-  const { GoogleGenAI } = await import("@google/genai");
-
-  for (let i = 0; i < apiKeys.length; i++) {
+  for (const provider of providers) {
     try {
-      const ai = new GoogleGenAI({ apiKey: apiKeys[i] });
-      const response = await ai.models.generateContent({
-        model,
-        contents: fullPrompt,
+      const result = await callProvider(provider, fullPrompt);
+      if (result.skip) continue;
+      console.log(`[AI] 사용: ${result.provider} (${result.model})`);
+      return res.json({
+        text: result.text,
+        documentId: targetDocumentId || null,
+        provider: result.provider,
+        model: result.model,
       });
-      const text = response?.text ?? "";
-      return res.json({ text, documentId: targetDocumentId || null });
     } catch (err) {
       lastError = err;
-      if (isQuotaExceeded(err) && i < apiKeys.length - 1) {
-        console.warn(`Gemini API 키 ${i + 1}/${apiKeys.length} 할당량 초과, 다음 키 시도...`);
+      if (isQuotaExceeded(err)) {
+        console.warn(`${provider} 할당량 초과, 다음 프로바이더 시도...`);
         continue;
       }
+      console.error(`${provider} 오류:`, err);
       break;
     }
   }
 
-  console.error("Gemini 오류:", lastError);
-  let msg = (lastError && lastError.message) || "AI 처리 중 오류가 발생했습니다.";
-  let status = 500;
+  let errMsg = lastError?.message || "모든 AI 프로바이더 처리 실패.";
   if (isQuotaExceeded(lastError)) {
-    status = 429;
-    msg = `모든 API 키(${apiKeys.length}개) 할당량이 초과되었습니다. 잠시 후 다시 시도하거나, Google AI Studio에서 사용량을 확인하세요.`;
+    errMsg += " 설정에서 Claude·ChatGPT API 키를 추가하거나, AI 우선순위를 변경해 보세요.";
+  } else {
+    errMsg += " 설정에서 API 키와 우선순위를 확인하세요.";
   }
-  res.status(status).json({ error: msg });
+  return res.status(500).json({ error: errMsg });
 });
 
-const ENV_PATH = path.join(__dirname, ".env");
-
-function parseEnvFile() {
-  try {
-    const content = fs.readFileSync(ENV_PATH, "utf-8");
-    const result = {};
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const eq = trimmed.indexOf("=");
-      if (eq > 0) {
-        const key = trimmed.slice(0, eq).trim();
-        let val = trimmed.slice(eq + 1).trim();
-        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-          val = val.slice(1, -1);
-        }
-        result[key] = val;
-      }
-    }
-    return result;
-  } catch {
-    return {};
-  }
-}
-
-function writeEnvFile(data) {
-  const geminiLine = data.GEMINI_API_KEYS
-    ? `GEMINI_API_KEYS=${data.GEMINI_API_KEYS}`
-    : `GEMINI_API_KEY=${data.GEMINI_API_KEY || ""}`;
-  const lines = [
-    "# Outline 인스턴스 URL (슬래시 제외)",
-    `OUTLINE_URL=${data.OUTLINE_URL || ""}`,
-    "",
-    "# Outline API 키 (설정 > API 키에서 생성)",
-    `OUTLINE_TOKEN=${data.OUTLINE_TOKEN || ""}`,
-    "",
-    "# Google Gemini API 키 (https://aistudio.google.com/apikey)",
-    "# 단일: GEMINI_API_KEY, 여러 개: GEMINI_API_KEYS=key1,key2",
-    geminiLine,
-    "",
-    "# 사용할 모델 (선택)",
-    `GEMINI_MODEL=${data.GEMINI_MODEL || "gemini-2.5-flash"}`,
-  ];
-  fs.writeFileSync(ENV_PATH, lines.join("\n") + "\n", "utf-8");
+function saveConfig(data) {
+  const merged = { ...DEFAULT_CONFIG, ...data };
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), "utf-8");
+  Object.assign(config, merged);
 }
 
 app.get("/api/settings", (req, res) => {
   try {
-    const env = parseEnvFile();
+    const c = loadConfig();
     res.json({
-      OUTLINE_URL: env.OUTLINE_URL || "",
-      OUTLINE_TOKEN: env.OUTLINE_TOKEN || "",
-      GEMINI_API_KEY: env.GEMINI_API_KEY || "",
-      GEMINI_API_KEYS: env.GEMINI_API_KEYS || "",
-      GEMINI_MODEL: env.GEMINI_MODEL || "gemini-2.5-flash",
+      OUTLINE_URL: c.OUTLINE_URL || "",
+      OUTLINE_TOKEN: c.OUTLINE_TOKEN || "",
+      GEMINI_API_KEY: c.GEMINI_API_KEY || "",
+      GEMINI_API_KEYS: c.GEMINI_API_KEYS || "",
+      GEMINI_MODEL: c.GEMINI_MODEL || "gemini-2.5-flash",
+      ANTHROPIC_API_KEY: c.ANTHROPIC_API_KEY || "",
+      CLAUDE_MODEL: c.CLAUDE_MODEL || "claude-3-5-sonnet-20241022",
+      OPENAI_API_KEY: c.OPENAI_API_KEY || "",
+      OPENAI_MODEL: c.OPENAI_MODEL || "gpt-4o-mini",
+      AI_PROVIDER_PRIORITY: c.AI_PROVIDER_PRIORITY || "gemini,claude,openai",
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -401,13 +499,18 @@ app.get("/api/settings", (req, res) => {
 
 app.post("/api/settings", (req, res) => {
   try {
-    const { OUTLINE_URL, OUTLINE_TOKEN, GEMINI_API_KEY, GEMINI_API_KEYS, GEMINI_MODEL } = req.body;
-    writeEnvFile({
+    const { OUTLINE_URL, OUTLINE_TOKEN, GEMINI_API_KEY, GEMINI_API_KEYS, GEMINI_MODEL, ANTHROPIC_API_KEY, CLAUDE_MODEL, OPENAI_API_KEY, OPENAI_MODEL, AI_PROVIDER_PRIORITY } = req.body;
+    saveConfig({
       OUTLINE_URL: OUTLINE_URL || "",
       OUTLINE_TOKEN: OUTLINE_TOKEN || "",
       GEMINI_API_KEY: GEMINI_API_KEY || "",
       GEMINI_API_KEYS: GEMINI_API_KEYS || "",
       GEMINI_MODEL: GEMINI_MODEL || "gemini-2.5-flash",
+      ANTHROPIC_API_KEY: ANTHROPIC_API_KEY || "",
+      CLAUDE_MODEL: CLAUDE_MODEL || "claude-3-5-sonnet-20241022",
+      OPENAI_API_KEY: OPENAI_API_KEY || "",
+      OPENAI_MODEL: OPENAI_MODEL || "gpt-4o-mini",
+      AI_PROVIDER_PRIORITY: AI_PROVIDER_PRIORITY || "gemini,claude,openai",
     });
     res.json({ ok: true, message: "설정이 저장되었습니다. 적용하려면 재시작하세요." });
   } catch (err) {
@@ -419,29 +522,60 @@ app.post("/api/restart", (req, res) => {
   res.json({ ok: true });
   setTimeout(() => {
     const { spawn } = require("child_process");
-    const child = spawn("node", ["restart-helper.js"], {
-      cwd: __dirname,
+    const isPkg = !!process.pkg;
+    const opts = {
+      cwd: APP_ROOT,
       detached: true,
       stdio: "ignore",
-    });
+      env: process.env,
+      shell: false,
+    };
+    if (process.platform === "win32") opts.windowsHide = true;
+    const child = spawn(
+      isPkg ? process.execPath : process.execPath,
+      isPkg ? [] : [path.join(APP_ROOT, "server.js")],
+      opts
+    );
+    child.on("error", (err) => console.error("재시작 spawn 오류:", err));
     child.unref();
     process.exit(0);
-  }, 300);
+  }, 800);
 });
 
 // 설정 페이지
 app.get("/settings", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "settings.html"));
+  res.sendFile(path.join(PUBLIC_DIR, "settings.html"));
 });
 
 // SPA: 모든 경로를 index.html로
 app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
-app.listen(PORT, () => {
-  if (!OUTLINE_TOKEN) {
-    console.warn("⚠ OUTLINE_TOKEN이 설정되지 않았습니다. .env 파일을 확인하세요.");
-  }
-  console.log(`Outline CtrlBot: http://localhost:${PORT}`);
-});
+function openBrowser(url) {
+  const { exec } = require("child_process");
+  const cmd = process.platform === "win32" ? `start "" "${url}"` : process.platform === "darwin" ? `open "${url}"` : `xdg-open "${url}"`;
+  exec(cmd, () => {});
+}
+
+function tryListen(port) {
+  const server = app.listen(port, () => {
+    const actualPort = server.address()?.port ?? port;
+    const url = `http://localhost:${actualPort}`;
+    if (!OUTLINE_TOKEN) {
+      console.warn("⚠ OUTLINE_TOKEN이 설정되지 않았습니다. ⚙ 설정에서 API 키를 입력하세요.");
+    }
+    console.log(`Outline CtrlBot: ${url}`);
+    if (process.pkg) openBrowser(url);
+  });
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE" && port < 3010) {
+      server.close();
+      console.warn(`포트 ${port} 사용 중, ${port + 1} 시도...`);
+      tryListen(port + 1);
+    } else {
+      throw err;
+    }
+  });
+}
+tryListen(PORT);

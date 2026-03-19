@@ -16,14 +16,24 @@
 # 의존성 설치
 npm install
 
-# .env 설정 (아래 참고)
-cp .env.example .env
-
-# 서버 실행
+# 서버 실행 (config.json이 없으면 자동 생성됨)
 npm start
 ```
 
-브라우저에서 **http://localhost:3000** 접속
+브라우저에서 **http://localhost:3000** 접속 → **⚙ 설정**에서 API 키 입력
+
+### 단독 실행형 (배포용)
+
+Node.js 없이 실행 가능한 exe로 빌드:
+
+```bash
+npm run build
+```
+
+- Windows: `dist/outline-ctrlbot-win.exe`
+- Linux: `dist/outline-ctrlbot-linux`
+
+실행 파일만 두고 실행하면 `config.json`이 자동 생성됩니다. ⚙ 설정에서 API 키 입력 후 재시작하세요.
 
 ### Gemini AI
 
@@ -35,13 +45,7 @@ npm start
 
 ### 설정
 
-`.env` 파일:
-
-```env
-OUTLINE_URL=https://outline.njoygo.synology.me:55443
-OUTLINE_TOKEN=outline_xxxxxxxxxxxx
-GEMINI_API_KEY=your_gemini_api_key
-```
+실행 후 **⚙ 설정** 페이지에서 입력 (저장 시 `config.json` 자동 생성):
 
 - **Outline API 키**: 설정 → API → API 키 생성  
   https://outline.njoygo.synology.me:55443/settings/tokens  

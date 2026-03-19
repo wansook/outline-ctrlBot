@@ -5,54 +5,184 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>설정 - Outline CtrlBot</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    .settings-page { max-width: 560px; padding: 2rem; }
-    .settings-page h1 { margin-bottom: 1.5rem; }
-    .settings-page .form-group { margin-bottom: 1.25rem; }
-    .settings-page label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.35rem; }
-    .settings-page input { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 0.95rem; }
-    .settings-page input:focus { outline: none; border-color: var(--accent); }
-    .settings-page .form-actions { margin-top: 1.5rem; display: flex; gap: 0.5rem; }
-    .settings-page .back-link { display: inline-block; margin-bottom: 1rem; color: var(--accent); text-decoration: none; font-size: 0.9rem; }
-    .settings-page .back-link:hover { color: var(--accent-hover); }
-    .settings-page .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
+    html, body { overflow: auto !important; min-height: 100%; }
+    .settings-page {
+      max-width: 520px;
+      padding: 2rem 1.5rem;
+      margin: 0 auto;
+      min-height: 100vh;
+    }
+    .settings-page .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin-bottom: 1.5rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.15s;
+    }
+    .settings-page .back-link:hover {
+      color: var(--accent-hover);
+    }
+    .settings-page h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    .settings-page .subtitle {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 1.5rem;
+      line-height: 1.4;
+    }
+    .settings-page .form-group {
+      margin-bottom: 1.25rem;
+    }
+    .settings-page .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.4rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .settings-page input,
+    .settings-page select {
+      width: 100%;
+      padding: 0.6rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .settings-page input:focus,
+    .settings-page select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-muted);
+    }
+    .settings-page select {
+      cursor: pointer;
+    }
+    .settings-page .hint {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 0.35rem;
+      line-height: 1.35;
+    }
+    .settings-page .form-actions {
+      margin-top: 1.5rem;
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .settings-page .form-actions .btn {
+      padding: 0.55rem 1.25rem;
+    }
+    #settingsStatus {
+      font-size: 0.85rem;
+    }
   </style>
 </head>
 <body>
   <div class="settings-page">
     <a href="/" class="back-link">← 메인으로</a>
-    <h1>설정 (.env)</h1>
-    <p class="hint" style="margin-bottom: 1rem;">아래 설정은 .env 파일에 저장됩니다. 변경 후 재시작이 필요합니다.</p>
+    <h1>설정</h1>
+    <p class="subtitle">설정은 config.json에 저장됩니다. 변경 후 재시작이 필요합니다.</p>
 
     <form id="settingsForm">
       <div class="form-group">
-        <label>OUTLINE_URL</label>
+        <label>Outline URL</label>
         <input type="text" id="OUTLINE_URL" placeholder="https://outline.example.com" autocomplete="off">
-        <span class="hint">Outline 인스턴스 URL (슬래시 제외)</span>
+        <span class="hint">Outline 인스턴스 주소 (끝의 슬래시 제외)</span>
       </div>
       <div class="form-group">
-        <label>OUTLINE_TOKEN</label>
+        <label>Outline API 키</label>
         <input type="password" id="OUTLINE_TOKEN" placeholder="outline_xxx..." autocomplete="off">
-        <span class="hint">Outline API 키 (설정 → API에서 생성)</span>
+        <span class="hint">Outline 설정 → API에서 API 키 생성</span>
       </div>
       <div class="form-group">
-        <label>GEMINI_API_KEY</label>
+        <label>Gemini API 키 (단일)</label>
         <input type="password" id="GEMINI_API_KEY" placeholder="AIza..." autocomplete="off">
-        <span class="hint">단일 키 사용 시</span>
+        <span class="hint">하나만 사용할 때</span>
       </div>
       <div class="form-group">
-        <label>GEMINI_API_KEYS</label>
+        <label>Gemini API 키 (여러 개)</label>
         <input type="password" id="GEMINI_API_KEYS" placeholder="key1,key2,key3" autocomplete="off">
-        <span class="hint">여러 키 (쉼표 구분, 할당량 초과 시 다음 키 자동 사용)</span>
+        <span class="hint">쉼표로 구분. 할당량 초과 시 다음 키 자동 사용</span>
       </div>
       <div class="form-group">
-        <label>GEMINI_MODEL</label>
-        <input type="text" id="GEMINI_MODEL" placeholder="gemini-2.5-flash" autocomplete="off">
-        <span class="hint">사용할 모델명</span>
+        <label>Gemini 모델</label>
+        <select id="GEMINI_MODEL">
+          <optgroup label="Gemini 3 (Preview)">
+            <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+            <option value="gemini-3.1-flash-lite-preview">gemini-3.1-flash-lite-preview</option>
+          </optgroup>
+          <optgroup label="Gemini 2.5 (권장)">
+            <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+          </optgroup>
+          <optgroup label="기타">
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+            <option value="gemini-1.5-pro">gemini-1.5-pro</option>
+            <option value="gemini-pro">gemini-pro</option>
+          </optgroup>
+        </select>
+        <span class="hint">사용할 AI 모델 선택</span>
+      </div>
+      <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 1.5rem 0;">
+      <div class="form-group">
+        <label>Claude (Anthropic) API 키</label>
+        <input type="password" id="ANTHROPIC_API_KEY" placeholder="sk-ant-..." autocomplete="off">
+        <span class="hint">platform.anthropic.com에서 발급</span>
+      </div>
+      <div class="form-group">
+        <label>Claude 모델</label>
+        <select id="CLAUDE_MODEL">
+          <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet</option>
+          <option value="claude-3-5-haiku-20241022">claude-3-5-haiku</option>
+          <option value="claude-3-opus-20240229">claude-3-opus</option>
+          <option value="claude-sonnet-4-20250514">claude-sonnet-4</option>
+          <option value="claude-opus-4-20250514">claude-opus-4</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>OpenAI (ChatGPT) API 키</label>
+        <input type="password" id="OPENAI_API_KEY" placeholder="sk-..." autocomplete="off">
+        <span class="hint">platform.openai.com에서 발급</span>
+      </div>
+      <div class="form-group">
+        <label>OpenAI 모델</label>
+        <select id="OPENAI_MODEL">
+          <option value="gpt-4o-mini">gpt-4o-mini</option>
+          <option value="gpt-4o">gpt-4o</option>
+          <option value="gpt-4-turbo">gpt-4-turbo</option>
+          <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+        </select>
+      </div>
+      <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 1.5rem 0;">
+      <div class="form-group">
+        <label>AI 사용 우선순위</label>
+        <input type="text" id="AI_PROVIDER_PRIORITY" placeholder="gemini,claude,openai" autocomplete="off">
+        <span class="hint">쉼표로 구분. 왼쪽이 우선. 할당량 초과 시 다음으로 자동 전환. (gemini, claude, openai 중 순서 지정)</span>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn primary">저장</button>
-        <span id="settingsStatus" class="status" style="margin-left: 0.5rem;"></span>
+        <button type="button" id="restartBtn" class="btn">재시작</button>
+        <span id="settingsStatus" class="status"></span>
       </div>
     </form>
   </div>
@@ -67,7 +197,20 @@
         document.getElementById("OUTLINE_TOKEN").value = data.OUTLINE_TOKEN || "";
         document.getElementById("GEMINI_API_KEY").value = data.GEMINI_API_KEY || "";
         document.getElementById("GEMINI_API_KEYS").value = data.GEMINI_API_KEYS || "";
-        document.getElementById("GEMINI_MODEL").value = data.GEMINI_MODEL || "gemini-2.5-flash";
+        document.getElementById("ANTHROPIC_API_KEY").value = data.ANTHROPIC_API_KEY || "";
+        document.getElementById("CLAUDE_MODEL").value = data.CLAUDE_MODEL || "claude-3-5-sonnet-20241022";
+        document.getElementById("OPENAI_API_KEY").value = data.OPENAI_API_KEY || "";
+        document.getElementById("OPENAI_MODEL").value = data.OPENAI_MODEL || "gpt-4o-mini";
+        document.getElementById("AI_PROVIDER_PRIORITY").value = data.AI_PROVIDER_PRIORITY || "gemini,claude,openai";
+        const modelVal = data.GEMINI_MODEL || "gemini-2.5-flash";
+        const modelEl = document.getElementById("GEMINI_MODEL");
+        modelEl.value = modelVal;
+        if (!modelEl.querySelector('option[value="' + modelVal + '"]')) {
+          const opt = document.createElement("option");
+          opt.value = modelVal;
+          opt.textContent = modelVal + " (현재)";
+          modelEl.appendChild(opt);
+        }
       } catch (err) {
         document.getElementById("settingsStatus").textContent = "로드 실패: " + err.message;
         document.getElementById("settingsStatus").className = "status error";
@@ -87,7 +230,12 @@
             OUTLINE_TOKEN: document.getElementById("OUTLINE_TOKEN").value.trim(),
             GEMINI_API_KEY: document.getElementById("GEMINI_API_KEY").value.trim(),
             GEMINI_API_KEYS: document.getElementById("GEMINI_API_KEYS").value.trim(),
-            GEMINI_MODEL: document.getElementById("GEMINI_MODEL").value.trim() || "gemini-2.5-flash",
+            GEMINI_MODEL: document.getElementById("GEMINI_MODEL").value || "gemini-2.5-flash",
+            ANTHROPIC_API_KEY: document.getElementById("ANTHROPIC_API_KEY").value.trim(),
+            CLAUDE_MODEL: document.getElementById("CLAUDE_MODEL").value || "claude-3-5-sonnet-20241022",
+            OPENAI_API_KEY: document.getElementById("OPENAI_API_KEY").value.trim(),
+            OPENAI_MODEL: document.getElementById("OPENAI_MODEL").value || "gpt-4o-mini",
+            AI_PROVIDER_PRIORITY: document.getElementById("AI_PROVIDER_PRIORITY").value.trim() || "gemini,claude,openai",
           }),
         });
         const data = await res.json();
@@ -97,6 +245,17 @@
       } catch (err) {
         status.textContent = err.message;
         status.className = "status error";
+      }
+    });
+    document.getElementById("restartBtn").addEventListener("click", async () => {
+      const status = document.getElementById("settingsStatus");
+      status.textContent = "재시작 중...";
+      try {
+        const res = await fetch(API + "/restart", { method: "POST" });
+        status.textContent = "재시작됨. 잠시 후 새로고침됩니다...";
+        setTimeout(() => location.reload(), 3000);
+      } catch (err) {
+        status.textContent = "재시작 실패: " + err.message;
       }
     });
     loadSettings();
